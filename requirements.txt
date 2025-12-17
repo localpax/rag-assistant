@@ -16,3 +16,4 @@ einops>=0.8.0  # Required by embedding models for tensor operations
 
 # Document Loading & Tokenization 
 pypdf==4.0.0
+PyMuPDF>=1.23.0  # For PDF annotation (fitz)

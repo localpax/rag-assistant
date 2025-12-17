@@ -13,6 +13,9 @@ class LocalLLM(BaseLLM):
         self._clean_gpu_memory()
         model_path = str(Config.LOCAL_MODEL_PATH)
         
+        # Extract model name from path for display
+        self.model = os.path.basename(model_path)
+        
         print(f"🔄 Initializing Local LLM from: {model_path}")
         
         if not os.path.exists(model_path):

@@ -48,10 +48,10 @@ class Config:
     # Cloud API Keys (loaded from .env)
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
     OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
-    OPENAI_MODEL_NAME = os.getenv("OPENAI_MODEL_NAME")
+    OPENAI_MODEL_NAME = os.getenv("OPENAI_MODEL_NAME", "gpt-4o-mini")  # Default model
     
     GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-    GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME")
+    GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "llama-3.1-8b-instant")  # Default model
     
     GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 

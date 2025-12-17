@@ -3,245 +3,942 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RAG Demo</title>
+    <title>RAG Assistant</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
         body {
-            background-color: #121212;
-            color: #ffffff;
-            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1d35 50%, #0f1828 100%);
+            background-attachment: fixed;
+            color: #e4e6eb;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            min-height: 100vh;
+            position: relative;
         }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(74, 158, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(138, 43, 226, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .container {
+            position: relative;
+            z-index: 1;
+        }
+        
+        .page-header {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding: 2rem 0;
+        }
+        
+        .page-header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #4a9eff 0%, #a78bff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+        
+        .page-header p {
+            color: #9ca3af;
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+        
         .chat-window {
-            height: 70vh;
+            height: 65vh;
             overflow-y: auto;
-            border: 1px solid #444;
-            border-radius: 5px;
-            padding: 10px;
-            background-color: #1e1e1e;
+            border: 1px solid rgba(74, 158, 255, 0.2);
+            border-radius: 16px;
+            padding: 1.5rem;
+            background: rgba(30, 35, 50, 0.6);
+            backdrop-filter: blur(20px);
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            scroll-behavior: smooth;
         }
+        
+        .chat-window::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .chat-window::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        
+        .chat-window::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #4a9eff 0%, #a78bff 100%);
+            border-radius: 10px;
+        }
+        
+        .chat-window::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #3d8ae7 0%, #9674e8 100%);
+        }
+        
         .chat-message {
-            margin-bottom: 10px;
+            margin-bottom: 1.5rem;
+            animation: fadeInUp 0.3s ease-out;
         }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
         .chat-message.user {
             text-align: right;
         }
+        
         .chat-message.ai {
             text-align: left;
         }
+        
         .chat-message .message {
             display: inline-block;
-            padding: 10px;
-            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            border-radius: 16px;
+            max-width: 85%;
+            position: relative;
         }
+        
         .chat-message.user .message {
-            background-color: #007bff;
+            background: linear-gradient(135deg, #4a9eff 0%, #5d8dff 100%);
             color: #fff;
+            box-shadow: 0 4px 16px rgba(74, 158, 255, 0.3);
+            font-weight: 500;
         }
+        
         .chat-message.ai .message {
-            background-color: #444;
-            color: #fff;
+            background: rgba(45, 52, 73, 0.7);
+            backdrop-filter: blur(10px);
+            color: #e4e6eb;
+            border: 1px solid rgba(74, 158, 255, 0.15);
+            line-height: 1.8;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 1rem;
+            max-width: 100%;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
         }
+        
+        .chat-message.ai .message p {
+            margin-bottom: 1em;
+        }
+        
+        .generation-stats {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+            padding: 0.875rem 1.25rem;
+            margin-top: 1rem;
+            background: rgba(26, 29, 53, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            border: 1px solid rgba(74, 158, 255, 0.15);
+            font-size: 0.875em;
+            color: #9ca3af;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .stat-item .icon {
+            font-size: 1.1em;
+        }
+        
+        .stat-value {
+            color: #4a9eff;
+            font-weight: 600;
+        }
+        
+        .typing-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #4a9eff;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { 
+                opacity: 0.3;
+                transform: scale(0.9);
+            }
+            50% { 
+                opacity: 1;
+                transform: scale(1.1);
+            }
+        }
+        
         .spinner-border {
             display: none;
         }
+        
         .sources-container {
-            margin-top: 15px;
-            padding: 15px;
-            background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
-            border-radius: 8px;
-            border: 1px solid #444;
+            margin-top: 1.25rem;
+            padding: 1.25rem;
+            background: rgba(26, 29, 53, 0.5);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            border: 1px solid rgba(74, 158, 255, 0.15);
             font-size: 0.9em;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
         }
+        
         .sources-header {
-            font-weight: bold;
+            font-weight: 600;
             color: #4a9eff;
-            margin-bottom: 12px;
-            font-size: 1.1em;
+            margin-bottom: 1rem;
+            font-size: 0.95em;
             display: flex;
             align-items: center;
-            gap: 8px;
-        }
-        .source-item {
-            margin: 10px 0;
-            padding: 12px;
-            background-color: #333;
-            border-left: 4px solid #007bff;
-            border-radius: 6px;
+            justify-content: space-between;
             cursor: pointer;
+            user-select: none;
+            padding: 0.6rem 0.75rem;
+            border-radius: 8px;
             transition: all 0.3s ease;
         }
-        .source-item:hover {
-            background-color: #3a3a3a;
-            border-left-color: #0056b3;
-            transform: translateX(5px);
-            box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+        
+        .sources-header:hover {
+            background: rgba(74, 158, 255, 0.1);
+            transform: translateX(2px);
         }
+        
+        .sources-toggle-icon {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 1.2em;
+        }
+        
+        .sources-toggle-icon.collapsed {
+            transform: rotate(-90deg);
+        }
+        
+        .sources-content {
+            max-height: 800px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+        }
+        
+        .sources-content.collapsed {
+            max-height: 0;
+            opacity: 0;
+        }
+        
+        .sources-content::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .sources-content::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        
+        .sources-content::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #4a9eff 0%, #a78bff 100%);
+            border-radius: 10px;
+        }
+        
+        .source-item {
+            margin: 1rem 0;
+            padding: 1rem;
+            background: rgba(45, 52, 73, 0.5);
+            backdrop-filter: blur(10px);
+            border-left: 3px solid #4a9eff;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(74, 158, 255, 0.2);
+        }
+        
+        .source-item:hover {
+            background: rgba(45, 52, 73, 0.8);
+            border-left-color: #5d8dff;
+            transform: translateX(6px) scale(1.01);
+            box-shadow: 0 8px 24px rgba(74, 158, 255, 0.2);
+        }
+        
         .source-header-info {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 8px;
+            margin-bottom: 0.75rem;
         }
+        
         .source-title {
-            font-weight: bold;
+            font-weight: 600;
             color: #4a9eff;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 0.5rem;
+            font-size: 0.95em;
+            overflow: hidden;
+            flex: 1;
+            min-width: 0;
         }
+        
+        .source-title > *:not(.citation):not(.page-badge) {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
         .source-excerpt {
-            color: #ccc;
+            color: #d1d5db;
             font-style: italic;
-            margin-top: 8px;
-            line-height: 1.5;
-            padding: 8px;
-            background-color: #2a2a2a;
-            border-radius: 4px;
-            max-height: 100px;
+            margin-top: 0.75rem;
+            line-height: 1.6;
+            padding: 0.75rem;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            max-height: 120px;
             overflow-y: auto;
+            font-size: 0.9em;
         }
+        
+        .source-excerpt::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        .source-excerpt::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        
+        .source-excerpt::-webkit-scrollbar-thumb {
+            background: rgba(74, 158, 255, 0.5);
+            border-radius: 4px;
+        }
+        
         .relevance-badge {
             display: inline-block;
-            padding: 4px 10px;
-            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            padding: 0.35rem 0.75rem;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
             color: white;
-            border-radius: 12px;
+            border-radius: 20px;
             font-size: 0.75em;
-            font-weight: bold;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
         }
+        
         .page-badge {
             display: inline-block;
-            padding: 4px 10px;
-            background-color: #6c757d;
-            color: white;
-            border-radius: 12px;
+            padding: 0.35rem 0.75rem;
+            background: rgba(108, 117, 125, 0.3);
+            backdrop-filter: blur(10px);
+            color: #d1d5db;
+            border-radius: 20px;
             font-size: 0.75em;
-            margin-left: 8px;
+            font-weight: 500;
+            margin-left: 0.5rem;
+            border: 1px solid rgba(108, 117, 125, 0.4);
         }
+        
         .source-modal {
             display: none;
             position: fixed;
-            z-index: 1000;
+            z-index: 2000;
             left: 0;
             top: 0;
             width: 100%;
             height: 100%;
-            background-color: rgba(0, 0, 0, 0.9);
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
             overflow: hidden;
+            animation: fadeIn 0.3s ease;
         }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
         .modal-content {
-            background-color: #2a2a2a;
+            background: rgba(26, 29, 53, 0.95);
+            backdrop-filter: blur(20px);
             margin: 2% auto;
             padding: 0;
-            border: 1px solid #888;
-            border-radius: 10px;
+            border: 1px solid rgba(74, 158, 255, 0.3);
+            border-radius: 16px;
             width: 90%;
             height: 90%;
             max-width: 1200px;
-            color: #fff;
+            color: #e4e6eb;
             display: flex;
             flex-direction: column;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+            animation: slideUp 0.3s ease;
         }
+        
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        
         .modal-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 15px 20px;
-            border-bottom: 2px solid #007bff;
-            background-color: #1e1e1e;
-            border-radius: 10px 10px 0 0;
+            padding: 1.5rem 2rem;
+            border-bottom: 2px solid rgba(74, 158, 255, 0.3);
+            background: rgba(30, 35, 50, 0.8);
+            border-radius: 16px 16px 0 0;
         }
+        
+        .modal-header h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            min-width: 0;
+            margin-right: 1rem;
+        }
+        
         .modal-body {
             flex: 1;
             overflow: hidden;
             position: relative;
-            background-color: #1e1e1e;
+            background: rgba(15, 17, 30, 0.5);
         }
+        
         .pdf-viewer {
             width: 100%;
             height: 100%;
             border: none;
         }
+        
         .pdf-controls {
-            padding: 10px;
-            background-color: #2a2a2a;
+            padding: 1rem;
+            background: rgba(30, 35, 50, 0.8);
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 15px;
-            border-radius: 0 0 10px 10px;
+            gap: 1rem;
+            border-radius: 0 0 16px 16px;
+            border-top: 1px solid rgba(74, 158, 255, 0.2);
         }
+        
         .pdf-controls button {
-            background-color: #007bff;
+            background: linear-gradient(135deg, #4a9eff 0%, #5d8dff 100%);
             color: white;
             border: none;
-            padding: 5px 15px;
-            border-radius: 5px;
+            padding: 0.5rem 1.25rem;
+            border-radius: 10px;
             cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(74, 158, 255, 0.3);
         }
+        
         .pdf-controls button:hover {
-            background-color: #0056b3;
+            background: linear-gradient(135deg, #3d8ae7 0%, #4a75e8 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(74, 158, 255, 0.4);
         }
+        
         .pdf-controls span {
-            color: #ccc;
+            color: #9ca3af;
+            font-weight: 500;
         }
+        
         .close-modal {
-            color: #aaa;
-            font-size: 28px;
-            font-weight: bold;
+            color: #9ca3af;
+            font-size: 32px;
+            font-weight: 300;
             cursor: pointer;
-            transition: color 0.3s;
+            transition: all 0.3s ease;
+            line-height: 1;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
         }
+        
         .close-modal:hover {
             color: #fff;
+            background: rgba(239, 68, 68, 0.2);
+            transform: rotate(90deg);
         }
+        
         .modal-text {
-            background-color: #1e1e1e;
-            padding: 20px;
-            border-radius: 8px;
+            background: rgba(15, 17, 30, 0.8);
+            padding: 1.5rem;
+            border-radius: 12px;
             line-height: 1.8;
             white-space: pre-wrap;
             font-family: 'Courier New', monospace;
         }
+        
         .highlight {
-            background-color: #ffc107;
-            color: #000;
-            padding: 2px 4px;
-            border-radius: 3px;
-            font-weight: bold;
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            color: #1f2937;
+            padding: 3px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        
+        @media (max-width: 768px) {
+            .page-header h1 {
+                font-size: 2rem;
+            }
+            
+            .chat-window {
+                height: 50vh;
+            }
+            
+            .generation-stats {
+                flex-wrap: wrap;
+                gap: 1rem;
+            }
+            
+            .modal-content {
+                width: 95%;
+                height: 95%;
+                margin: 2.5% auto;
+            }
+        }
+        
+        .citation {
+            display: inline-block;
+            background: linear-gradient(135deg, #4a9eff 0%, #5d8dff 100%);
+            color: white;
+            padding: 2px 7px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: 600;
+            margin: 0 2px;
+            cursor: pointer;
+            vertical-align: super;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+            box-shadow: 0 2px 6px rgba(74, 158, 255, 0.3);
+        }
+        
+        .citation:hover {
+            background: linear-gradient(135deg, #3d8ae7 0%, #4a75e8 100%);
+            transform: scale(1.15) translateY(-1px);
+            box-shadow: 0 4px 12px rgba(74, 158, 255, 0.5);
+        }
+        
+        .upload-card, .chat-card {
+            background: rgba(30, 35, 50, 0.6);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            padding: 2rem;
+            border: 1px solid rgba(74, 158, 255, 0.2);
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .upload-card:hover, .chat-card:hover {
+            border-color: rgba(74, 158, 255, 0.4);
+            box-shadow: 
+                0 12px 40px rgba(0, 0, 0, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        
+        .upload-card h4, .chat-card h4 {
+            font-weight: 600;
+            color: #4a9eff;
+            margin-bottom: 1.5rem;
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .form-control {
+            background: rgba(45, 52, 73, 0.5);
+            border: 1px solid rgba(74, 158, 255, 0.2);
+            color: #e4e6eb;
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+        }
+        
+        .form-control:focus {
+            background: rgba(45, 52, 73, 0.7);
+            border-color: #4a9eff;
+            box-shadow: 0 0 0 3px rgba(74, 158, 255, 0.1);
+            color: #e4e6eb;
+        }
+        
+        .form-control::placeholder {
+            color: #6b7280;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #4a9eff 0%, #5d8dff 100%);
+            border: none;
+            border-radius: 12px;
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 16px rgba(74, 158, 255, 0.3);
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #3d8ae7 0%, #4a75e8 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(74, 158, 255, 0.4);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        
+        .btn-primary:disabled {
+            background: rgba(74, 158, 255, 0.3);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            opacity: 0.6;
+        }
+        
+        .alert {
+            border-radius: 12px;
+            border: none;
+            backdrop-filter: blur(10px);
+            font-weight: 500;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        
+        .alert-success {
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        
+        .alert-danger {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        
+        .input-group {
+            gap: 0.5rem;
+        }
+        
+        .input-group .btn-primary {
+            flex-shrink: 0;
+        }
+        
+        .form-control[type="file"] {
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .form-control[type="file"]::file-selector-button {
+            background: linear-gradient(135deg, #4a9eff 0%, #5d8dff 100%);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-right: 1rem;
+        }
+        
+        .form-control[type="file"]::file-selector-button:hover {
+            background: linear-gradient(135deg, #3d8ae7 0%, #4a75e8 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(74, 158, 255, 0.4);
+        }
+        
+        .upload-progress {
+            display: none;
+            margin-top: 1rem;
+        }
+        
+        .progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background: rgba(45, 52, 73, 0.5);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4a9eff 0%, #a78bff 50%, #4a9eff 100%);
+            background-size: 200% 100%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        .progress-text {
+            text-align: center;
+            margin-top: 0.5rem;
+            color: #9ca3af;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        
+        .btn-loading {
+            position: relative;
+            pointer-events: none;
+        }
+        
+        .btn-loading::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            top: 50%;
+            left: 50%;
+            margin-left: -8px;
+            margin-top: -8px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spinner 0.8s linear infinite;
+        }
+        
+        @keyframes spinner {
+            to { transform: rotate(360deg); }
+        }
+        
+        .btn-loading-text {
+            opacity: 0.3;
+        }
+        
+        .custom-modal {
+            display: none;
+            position: fixed;
+            z-index: 3000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            overflow: hidden;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .custom-modal-content {
+            background: rgba(26, 29, 53, 0.95);
+            backdrop-filter: blur(20px);
+            margin: 10% auto;
+            padding: 0;
+            border: 1px solid rgba(74, 158, 255, 0.3);
+            border-radius: 16px;
+            width: 90%;
+            max-width: 500px;
+            color: #e4e6eb;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+            animation: slideUp 0.3s ease;
+        }
+        
+        .custom-modal-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 2px solid rgba(74, 158, 255, 0.3);
+            background: rgba(30, 35, 50, 0.8);
+            border-radius: 16px 16px 0 0;
+        }
+        
+        .custom-modal-header h3 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #4a9eff;
+        }
+        
+        .custom-modal-body {
+            padding: 2rem;
+            line-height: 1.8;
+        }
+        
+        .custom-modal-body p {
+            margin-bottom: 1rem;
+            color: #d1d5db;
+        }
+        
+        #modal-filename {
+            display: inline-block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: bottom;
+        }
+        
+        .document-info {
+            background: rgba(45, 52, 73, 0.5);
+            padding: 1rem;
+            border-radius: 10px;
+            margin: 1rem 0;
+            border-left: 3px solid #4a9eff;
+        }
+        
+        .document-info-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+        }
+        
+        .document-info-label {
+            color: #9ca3af;
+        }
+        
+        .document-info-value {
+            color: #4a9eff;
+            font-weight: 600;
+            max-width: 60%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: right;
+        }
+        
+        .custom-modal-footer {
+            padding: 1.5rem 2rem;
+            border-top: 1px solid rgba(74, 158, 255, 0.2);
+            background: rgba(30, 35, 50, 0.5);
+            border-radius: 0 0 16px 16px;
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+        
+        .btn-secondary {
+            background: rgba(108, 117, 125, 0.3);
+            border: 1px solid rgba(108, 117, 125, 0.4);
+            color: #d1d5db;
+            border-radius: 12px;
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(108, 117, 125, 0.5);
+            transform: translateY(-2px);
         }
     </style>
 </head>
 <body>
-    <div class="container py-4">
-        <div class="row">
-            <!-- Sidebar / Top Section -->
-            <div class="col-md-4 mb-4">
-                <h4>Upload PDF</h4>
-                <form id="upload-form">
-                    <div class="mb-3">
-                        <input type="file" class="form-control" id="pdf-file" accept="application/pdf">
-                    </div>
-                    <button type="submit" class="btn btn-primary">Upload</button>
-                    <div class="spinner-border text-primary" role="status" id="upload-spinner">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                </form>
-                <div id="upload-alert" class="alert mt-3" style="display: none;"></div>
+    <div class="container py-5">
+        <div class="page-header">
+            <h1>🤖 RAG Assistant</h1>
+            <p>Upload documents and chat with your AI-powered knowledge base</p>
+        </div>
+        
+        <div class="row g-4">
+            <!-- Upload Section -->
+            <div class="col-lg-4">
+                <div class="upload-card">
+                    <h4>📤 Upload PDF</h4>
+                    <form id="upload-form">
+                        <div class="mb-3">
+                            <input type="file" class="form-control" id="pdf-file" accept="application/pdf">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Upload Document</button>
+                        <div class="upload-progress" id="upload-progress">
+                            <div class="progress-bar-container">
+                                <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%"></div>
+                            </div>
+                            <div class="progress-text" id="progress-text">Processing... 0%</div>
+                        </div>
+                    </form>
+                    <div id="upload-alert" class="alert mt-3" style="display: none;"></div>
+                </div>
             </div>
 
-            <!-- Main Chat Area -->
-            <div class="col-md-8">
-                <h4>Chat</h4>
-                <div class="chat-window" id="chat-window"></div>
-                <form id="chat-form" class="mt-3">
-                    <div class="input-group">
-                        <input type="text" class="form-control" id="chat-input" placeholder="Type your message...">
-                        <button class="btn btn-primary" type="submit">Send</button>
-                    </div>
-                </form>
+            <!-- Chat Section -->
+            <div class="col-lg-8">
+                <div class="chat-card">
+                    <h4>💬 Chat</h4>
+                    <div class="chat-window" id="chat-window"></div>
+                    <form id="chat-form" class="mt-3">
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="chat-input" placeholder="Ask anything about your documents...">
+                            <button class="btn btn-primary" type="submit">Send</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modal for Document Exists -->
+    <div id="custom-modal" class="custom-modal">
+        <div class="custom-modal-content">
+            <div class="custom-modal-header">
+                <h3>📄 Document Already Exists</h3>
+            </div>
+            <div class="custom-modal-body">
+                <p>The document "<strong id="modal-filename"></strong>" already exists in memory.</p>
+                <div class="document-info" id="modal-doc-info">
+                    <!-- Document info will be inserted here -->
+                </div>
+                <p>Would you like to use the existing document or re-ingest and update it?</p>
+            </div>
+            <div class="custom-modal-footer">
+                <button class="btn-secondary" onclick="closeCustomModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="updateDocument()">🔄 Update Document</button>
+                <button class="btn btn-primary" onclick="useExistingDocument()">✅ Use Existing</button>
             </div>
         </div>
     </div>
@@ -269,27 +966,88 @@
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             const uploadForm = document.getElementById("upload-form");
-            const uploadSpinner = document.getElementById("upload-spinner");
+            const uploadProgress = document.getElementById("upload-progress");
+            const progressBarFill = document.getElementById("progress-bar-fill");
+            const progressText = document.getElementById("progress-text");
             const uploadAlert = document.getElementById("upload-alert");
             const chatForm = document.getElementById("chat-form");
             const chatInput = document.getElementById("chat-input");
             const chatWindow = document.getElementById("chat-window");
+            
+            let currentFilename = '';
+            let currentCollectionInfo = null;
+
+            // Progress bar animation
+            function animateProgress() {
+                uploadProgress.style.display = 'block';
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += Math.random() * 15;
+                    if (progress > 90) progress = 90; // Stop at 90% until complete
+                    progressBarFill.style.width = progress + '%';
+                    progressText.textContent = `Processing... ${Math.round(progress)}%`;
+                }, 200);
+                return interval;
+            }
+            
+            function completeProgress(interval) {
+                clearInterval(interval);
+                progressBarFill.style.width = '100%';
+                progressText.textContent = 'Complete! 100%';
+                setTimeout(() => {
+                    uploadProgress.style.display = 'none';
+                    progressBarFill.style.width = '0%';
+                }, 1500);
+            }
 
             // Handle file upload
             uploadForm.addEventListener("submit", async (e) => {
                 e.preventDefault();
                 const fileInput = document.getElementById("pdf-file");
                 const file = fileInput.files[0];
+                const uploadButton = uploadForm.querySelector('button[type="submit"]');
 
                 if (!file) {
                     showAlert("Please select a file to upload.", "danger");
                     return;
                 }
+                
+                // Add loading state to button
+                uploadButton.disabled = true;
+                uploadButton.classList.add('btn-loading');
+                const originalText = uploadButton.textContent;
+                uploadButton.innerHTML = '<span class="btn-loading-text">Uploading...</span>';
 
+                // Check if document already exists BEFORE starting upload
+                try {
+                    const checkResponse = await fetch("/api/check-document", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ filename: file.name })
+                    });
+                    
+                    const checkResult = await checkResponse.json();
+                    
+                    if (checkResponse.ok && checkResult.exists) {
+                        // Document exists, show modal
+                        uploadButton.disabled = false;
+                        uploadButton.classList.remove('btn-loading');
+                        uploadButton.textContent = originalText;
+                        currentFilename = checkResult.filename;
+                        currentCollectionInfo = checkResult.collection_info;
+                        showDocumentExistsModal(checkResult.filename, checkResult.collection_info);
+                        return;
+                    }
+                } catch (error) {
+                    console.error("Error checking document:", error);
+                    // Continue with upload if check fails
+                }
+
+                // Proceed with upload
                 const formData = new FormData();
                 formData.append("file", file);
 
-                uploadSpinner.style.display = "inline-block";
+                const progressInterval = animateProgress();
                 try {
                     const response = await fetch("/api/upload", {
                         method: "POST",
@@ -298,62 +1056,108 @@
 
                     const result = await response.json();
                     if (response.ok) {
-                        // Check if document already exists
-                        if (result.status === "already_exists") {
-                            const useExisting = confirm(
-                                `Document "${result.filename}" already exists in memory.\n\n` +
-                                `Collection: ${result.collection_info.collection_name}\n` +
-                                `Documents: ${result.collection_info.document_count}\n` +
-                                `Currently active: ${result.collection_info.is_active ? "Yes" : "No"}\n\n` +
-                                `Click OK to use the existing document, or Cancel to re-ingest and update it.`
-                            );
-
-                            if (useExisting) {
-                                // Use existing document
-                                const useResponse = await fetch("/api/use-existing", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ filename: result.filename })
-                                });
-                                const useResult = await useResponse.json();
-                                if (useResponse.ok) {
-                                    showAlert("✅ " + useResult.message, "success");
-                                } else {
-                                    showAlert(useResult.error, "danger");
-                                }
-                            } else {
-                                // Update document
-                                const updateResponse = await fetch("/api/update-document", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ filename: result.filename })
-                                });
-                                const updateResult = await updateResponse.json();
-                                if (updateResponse.ok) {
-                                    showAlert("🔄 " + updateResult.message, "success");
-                                } else {
-                                    showAlert(updateResult.error, "danger");
-                                }
-                            }
-                        } else {
-                            // New document ingested
+                        // Document ingested successfully
+                        completeProgress(progressInterval);
+                        setTimeout(() => {
                             showAlert(result.message, "success");
-                        }
+                            uploadButton.disabled = false;
+                            uploadButton.classList.remove('btn-loading');
+                            uploadButton.textContent = originalText;
+                            fileInput.value = ''; // Clear file input
+                        }, 1600);
+                    } else {
+                        completeProgress(progressInterval);
+                        showAlert(result.error, "danger");
+                        uploadButton.disabled = false;
+                        uploadButton.classList.remove('btn-loading');
+                        uploadButton.textContent = originalText;
+                    }
+                } catch (error) {
+                    completeProgress(progressInterval);
+                    showAlert("An error occurred during upload.", "danger");
+                    uploadButton.disabled = false;
+                    uploadButton.classList.remove('btn-loading');
+                    uploadButton.textContent = originalText;
+                }
+            });
+            
+            // Custom modal functions
+            window.showDocumentExistsModal = function(filename, collectionInfo) {
+                document.getElementById('modal-filename').textContent = filename;
+                const infoHtml = `
+                    <div class="document-info-item">
+                        <span class="document-info-label">Collection:</span>
+                        <span class="document-info-value">${collectionInfo.collection_name}</span>
+                    </div>
+                    <div class="document-info-item">
+                        <span class="document-info-label">Chunks:</span>
+                        <span class="document-info-value">${collectionInfo.document_count}</span>
+                    </div>
+                    <div class="document-info-item">
+                        <span class="document-info-label">Currently Active:</span>
+                        <span class="document-info-value">${collectionInfo.is_active ? 'Yes' : 'No'}</span>
+                    </div>
+                `;
+                document.getElementById('modal-doc-info').innerHTML = infoHtml;
+                document.getElementById('custom-modal').style.display = 'block';
+            }
+            
+            window.closeCustomModal = function() {
+                document.getElementById('custom-modal').style.display = 'none';
+            }
+            
+            window.useExistingDocument = async function() {
+                closeCustomModal();
+                const progressInterval = animateProgress();
+                try {
+                    const response = await fetch("/api/use-existing", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ filename: currentFilename })
+                    });
+                    const result = await response.json();
+                    completeProgress(progressInterval);
+                    if (response.ok) {
+                        setTimeout(() => showAlert("✅ " + result.message, "success"), 1600);
                     } else {
                         showAlert(result.error, "danger");
                     }
                 } catch (error) {
-                    showAlert("An error occurred during upload.", "danger");
-                } finally {
-                    uploadSpinner.style.display = "none";
+                    completeProgress(progressInterval);
+                    showAlert("An error occurred.", "danger");
                 }
-            });
+            }
+            
+            window.updateDocument = async function() {
+                closeCustomModal();
+                const progressInterval = animateProgress();
+                try {
+                    const response = await fetch("/api/update-document", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ filename: currentFilename })
+                    });
+                    const result = await response.json();
+                    completeProgress(progressInterval);
+                    if (response.ok) {
+                        setTimeout(() => showAlert("🔄 " + result.message, "success"), 1600);
+                    } else {
+                        showAlert(result.error, "danger");
+                    }
+                } catch (error) {
+                    completeProgress(progressInterval);
+                    showAlert("An error occurred.", "danger");
+                }
+            }
 
             // Handle chat messages with streaming
             chatForm.addEventListener("submit", async (e) => {
                 e.preventDefault();
                 const userMessage = chatInput.value.trim();
                 if (!userMessage) return;
+
+                // Store current query globally for PDF annotation
+                window.currentQuery = userMessage;
 
                 appendMessage(userMessage, "user");
                 chatInput.value = "";
@@ -367,10 +1171,20 @@
                 aiMessageDiv.classList.add("message");
                 aiMessageContainer.appendChild(aiMessageDiv);
                 
+                const statsContainer = document.createElement("div");
+                statsContainer.classList.add("generation-stats");
+                statsContainer.style.display = "none";
+                aiMessageContainer.appendChild(statsContainer);
+                
                 const sourcesContainer = document.createElement("div");
                 sourcesContainer.classList.add("sources-container");
                 sourcesContainer.style.display = "none";
                 aiMessageContainer.appendChild(sourcesContainer);
+                
+                // Track generation stats
+                const startTime = Date.now();
+                let tokenCount = 0;
+                let llmInfo = null;
 
                 try {
                     const response = await fetch("/api/chat", {
@@ -392,6 +1206,7 @@
                     const decoder = new TextDecoder();
                     let buffer = '';
                     let sources = null;
+                    let fullAnswer = ''; // Store complete answer for citation processing
 
                     while (true) {
                         const { done, value } = await reader.read();
@@ -408,12 +1223,33 @@
                                 if (data.sources) {
                                     // Received sources information
                                     sources = data.sources;
-                                    displaySources(sourcesContainer, sources);
+                                    // Don't display sources yet - wait for answer to see which are cited
+                                } else if (data.llm_info) {
+                                    llmInfo = data.llm_info;
                                 } else if (data.token) {
-                                    aiMessageDiv.textContent += data.token;
+                                    fullAnswer += data.token;
+                                    tokenCount++;
+                                    aiMessageDiv.innerHTML = formatAnswer(fullAnswer, sources);
                                     chatWindow.scrollTop = chatWindow.scrollHeight;
                                 } else if (data.error) {
                                     aiMessageDiv.textContent = `Error: ${data.error}`;
+                                } else if (data.done) {
+                                    // Calculate generation stats
+                                    const endTime = Date.now();
+                                    const duration = ((endTime - startTime) / 1000).toFixed(2);
+                                    const tokensPerSecond = (tokenCount / (duration || 1)).toFixed(1);
+                                    
+                                    // Final processing to ensure all citations are linked
+                                    aiMessageDiv.innerHTML = formatAnswer(fullAnswer, sources);
+                                    
+                                    // Display generation stats with LLM info
+                                    displayStats(statsContainer, tokenCount, duration, tokensPerSecond, llmInfo);
+                                    
+                                    // Filter and display only cited sources
+                                    if (sources) {
+                                        const citedSources = filterCitedSources(fullAnswer, sources);
+                                        displaySources(sourcesContainer, citedSources);
+                                    }
                                 }
                             }
                         }
@@ -467,23 +1303,177 @@
                 chatWindow.scrollTop = chatWindow.scrollHeight;
             }
 
+            // Format answer with proper paragraph spacing and citations
+            function formatAnswer(text, sources) {
+                if (!text) return '';
+                
+                // First, process citations
+                let formatted = processCitations(text, sources);
+                
+                // Split into paragraphs (by double newline or single newline followed by capital)
+                let paragraphs = formatted.split(/\n\n+/);
+                
+                // Wrap each paragraph in proper formatting
+                formatted = paragraphs
+                    .map(p => p.trim())
+                    .filter(p => p.length > 0)
+                    .join('\n\n');
+                
+                return formatted;
+            }
+            
+            // Process citations in text and make them clickable
+            function processCitations(text, sources) {
+                if (!sources || sources.length === 0) return text;
+                
+                // Escape HTML first
+                const escapeHtml = (unsafe) => {
+                    return unsafe
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#039;");
+                };
+                
+                let processedText = escapeHtml(text);
+                
+                // Replace [1], [2], etc. with clickable citations
+                processedText = processedText.replace(/\[(\d+)\]/g, (match, num) => {
+                    const index = parseInt(num) - 1;
+                    if (index >= 0 && index < sources.length) {
+                        return `<span class="citation" onclick="showSourceInPDF(${index})" title="Click to view source in PDF">${match}</span>`;
+                    }
+                    return match;
+                });
+                
+                return processedText;
+            }
+
+            // Display generation statistics
+            function displayStats(container, tokens, duration, tokensPerSec, llmInfo) {
+                // Debug log
+                console.log('LLM Info received:', llmInfo);
+                
+                let providerName = 'Unknown';
+                if (llmInfo && llmInfo.provider) {
+                    providerName = llmInfo.provider;
+                } else if (llmInfo) {
+                    console.warn('llmInfo exists but provider is missing:', llmInfo);
+                } else {
+                    console.warn('llmInfo is null or undefined');
+                }
+                
+                container.innerHTML = `
+                    <div class="stat-item">
+                        <span class="icon">⚡</span>
+                        <span><span class="stat-value">${tokens}</span> tokens</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="icon">⏱️</span>
+                        <span><span class="stat-value">${duration}s</span> generation time</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="icon">🚀</span>
+                        <span><span class="stat-value">${tokensPerSec}</span> tokens/sec</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="icon">🤖</span>
+                        <span><span class="stat-value">${providerName}</span></span>
+                    </div>
+                `;
+                container.style.display = 'flex';
+            }
+            
+            // Filter sources to show only those actually cited in the answer
+            function filterCitedSources(answer, allSources) {
+                if (!allSources || allSources.length === 0) return [];
+                
+                const citedSources = [];
+                const citationPattern = /\[(\d+)\]/g;
+                const citedIndices = new Set();
+                
+                // Find all citation numbers in the answer
+                let match;
+                while ((match = citationPattern.exec(answer)) !== null) {
+                    const index = parseInt(match[1]) - 1;
+                    citedIndices.add(index);
+                }
+                
+                // Filter sources to only cited ones
+                allSources.forEach((source, index) => {
+                    if (citedIndices.has(index)) {
+                        citedSources.push(source);
+                    }
+                });
+                
+                return citedSources;
+            }
+
+            // Show source in PDF with annotation
+            window.showSourceInPDF = async function(sourceIndex) {
+                const sources = window.currentSources;
+                if (!sources || sourceIndex >= sources.length) return;
+                
+                const source = sources[sourceIndex];
+                const filename = source.filename;
+                const query = window.currentQuery;
+                
+                // Generate annotated PDF for this specific source
+                try {
+                    const response = await fetch("/api/annotate-pdf", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ 
+                            filename: filename, 
+                            query: query,
+                            source_index: sourceIndex
+                        })
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        showSourceModal(source, result.annotated_filename);
+                    } else {
+                        // Fallback: show PDF without annotation
+                        showSourceModal(source);
+                    }
+                } catch (error) {
+                    console.error("Error annotating PDF:", error);
+                    showSourceModal(source);
+                }
+            }
+
             // Display sources citations with professional styling
             function displaySources(container, sources) {
                 if (!sources || sources.length === 0) return;
                 
-                container.innerHTML = '<div class="sources-header">📚 Sources Used</div>';
+                // Store sources globally for citation clicks
+                window.currentSources = sources;
+                
+                // Create header with toggle
+                const header = document.createElement('div');
+                header.classList.add('sources-header');
+                header.innerHTML = `
+                    <span>📚 Sources Used (${sources.length})</span>
+                    <span class="sources-toggle-icon collapsed">🔽</span>
+                `;
+                
+                // Create content container (start collapsed)
+                const content = document.createElement('div');
+                content.classList.add('sources-content', 'collapsed');
                 
                 sources.forEach((source, index) => {
                     const sourceItem = document.createElement('div');
                     sourceItem.classList.add('source-item');
-                    sourceItem.onclick = () => showSourceModal(source);
+                    sourceItem.onclick = () => showSourceInPDF(index);
                     
                     const headerInfo = document.createElement('div');
                     headerInfo.classList.add('source-header-info');
                     
                     const title = document.createElement('div');
                     title.classList.add('source-title');
-                    title.innerHTML = `📄 ${source.filename} <span class="page-badge">Page ${source.page}</span>`;
+                    title.innerHTML = `<span class="citation">[${index + 1}]</span> 📄 ${source.filename} <span class="page-badge">Page ${source.page}</span>`;
                     
                     const relevanceBadge = document.createElement('span');
                     relevanceBadge.classList.add('relevance-badge');
@@ -498,20 +1488,32 @@
                     
                     const clickHint = document.createElement('div');
                     clickHint.style.cssText = 'margin-top: 8px; color: #888; font-size: 0.85em;';
-                    clickHint.textContent = '👆 Click to view PDF page with this excerpt';
+                    clickHint.textContent = '👆 Click to view PDF page with this excerpt highlighted';
                     
                     sourceItem.appendChild(headerInfo);
                     sourceItem.appendChild(excerpt);
                     sourceItem.appendChild(clickHint);
-                    container.appendChild(sourceItem);
+                    content.appendChild(sourceItem);
                 });
                 
+                // Toggle functionality
+                header.onclick = function(e) {
+                    e.stopPropagation();
+                    content.classList.toggle('collapsed');
+                    const icon = header.querySelector('.sources-toggle-icon');
+                    icon.classList.toggle('collapsed');
+                };
+                
+                // Clear and add elements
+                container.innerHTML = '';
+                container.appendChild(header);
+                container.appendChild(content);
                 container.style.display = 'block';
                 chatWindow.scrollTop = chatWindow.scrollHeight;
             }
 
             // Show source modal with PDF viewer
-            function showSourceModal(source) {
+            function showSourceModal(source, annotatedFilename) {
                 const modal = document.getElementById('source-modal');
                 const modalTitle = document.getElementById('modal-title');
                 const pdfViewer = document.getElementById('pdf-viewer');
@@ -519,9 +1521,13 @@
                 
                 modalTitle.innerHTML = `<span style="color: #4a9eff;">📄 ${source.filename}</span> <span class="page-badge">Page ${source.page}</span>`;
                 
-                // Load PDF with the specific page
-                // Using PDF.js viewer or simple iframe approach
-                const pdfUrl = `/api/pdf/${encodeURIComponent(source.filename)}#page=${source.page}`;
+                // Load annotated PDF if available, otherwise original PDF
+                let pdfUrl;
+                if (annotatedFilename) {
+                    pdfUrl = `/api/annotated/${encodeURIComponent(annotatedFilename)}#page=${source.page}`;
+                } else {
+                    pdfUrl = `/api/pdf/${encodeURIComponent(source.filename)}#page=${source.page}`;
+                }
                 pdfViewer.src = pdfUrl;
                 
                 pageInfo.textContent = `Page ${source.page}`;
