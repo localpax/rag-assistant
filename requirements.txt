@@ -1,0 +1,18 @@
+# Core Framework
+flask==3.0.0
+python-dotenv==1.0.0
+
+# LLM APIs
+openai>=1.0.0  # For OpenAI-compatible APIs
+groq>=0.4.0    # For Groq ultra-fast inference
+
+# Local LLM
+llama-cpp-python>=0.2.70
+
+# Vector DB & Embeddings
+chromadb==0.4.22
+sentence-transformers>=3.1.0  # Updated for EmbeddingGemma support
+einops>=0.8.0  # Required by embedding models for tensor operations
+
+# Document Loading & Tokenization 
+pypdf==4.0.0

@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Demo</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+        }
+        .chat-window {
+            height: 70vh;
+            overflow-y: auto;
+            border: 1px solid #444;
+            border-radius: 5px;
+            padding: 10px;
+            background-color: #1e1e1e;
+        }
+        .chat-message {
+            margin-bottom: 10px;
+        }
+        .chat-message.user {
+            text-align: right;
+        }
+        .chat-message.ai {
+            text-align: left;
+        }
+        .chat-message .message {
+            display: inline-block;
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .chat-message.user .message {
+            background-color: #007bff;
+            color: #fff;
+        }
+        .chat-message.ai .message {
+            background-color: #444;
+            color: #fff;
+        }
+        .spinner-border {
+            display: none;
+        }
+        .sources-container {
+            margin-top: 15px;
+            padding: 15px;
+            background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 100%);
+            border-radius: 8px;
+            border: 1px solid #444;
+            font-size: 0.9em;
+        }
+        .sources-header {
+            font-weight: bold;
+            color: #4a9eff;
+            margin-bottom: 12px;
+            font-size: 1.1em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .source-item {
+            margin: 10px 0;
+            padding: 12px;
+            background-color: #333;
+            border-left: 4px solid #007bff;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .source-item:hover {
+            background-color: #3a3a3a;
+            border-left-color: #0056b3;
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+        }
+        .source-header-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .source-title {
+            font-weight: bold;
+            color: #4a9eff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .source-excerpt {
+            color: #ccc;
+            font-style: italic;
+            margin-top: 8px;
+            line-height: 1.5;
+            padding: 8px;
+            background-color: #2a2a2a;
+            border-radius: 4px;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+        .relevance-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        .page-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background-color: #6c757d;
+            color: white;
+            border-radius: 12px;
+            font-size: 0.75em;
+            margin-left: 8px;
+        }
+        .source-modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+        }
+        .modal-content {
+            background-color: #2a2a2a;
+            margin: 2% auto;
+            padding: 0;
+            border: 1px solid #888;
+            border-radius: 10px;
+            width: 90%;
+            height: 90%;
+            max-width: 1200px;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 2px solid #007bff;
+            background-color: #1e1e1e;
+            border-radius: 10px 10px 0 0;
+        }
+        .modal-body {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+            background-color: #1e1e1e;
+        }
+        .pdf-viewer {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        .pdf-controls {
+            padding: 10px;
+            background-color: #2a2a2a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            border-radius: 0 0 10px 10px;
+        }
+        .pdf-controls button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .pdf-controls button:hover {
+            background-color: #0056b3;
+        }
+        .pdf-controls span {
+            color: #ccc;
+        }
+        .close-modal {
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+        .close-modal:hover {
+            color: #fff;
+        }
+        .modal-text {
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 8px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+        }
+        .highlight {
+            background-color: #ffc107;
+            color: #000;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-4">
+        <div class="row">
+            <!-- Sidebar / Top Section -->
+            <div class="col-md-4 mb-4">
+                <h4>Upload PDF</h4>
+                <form id="upload-form">
+                    <div class="mb-3">
+                        <input type="file" class="form-control" id="pdf-file" accept="application/pdf">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload</button>
+                    <div class="spinner-border text-primary" role="status" id="upload-spinner">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </form>
+                <div id="upload-alert" class="alert mt-3" style="display: none;"></div>
+            </div>
+
+            <!-- Main Chat Area -->
+            <div class="col-md-8">
+                <h4>Chat</h4>
+                <div class="chat-window" id="chat-window"></div>
+                <form id="chat-form" class="mt-3">
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="chat-input" placeholder="Type your message...">
+                        <button class="btn btn-primary" type="submit">Send</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Source Modal with PDF Viewer -->
+    <div id="source-modal" class="source-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title"></h3>
+                <span class="close-modal" onclick="closeSourceModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <iframe id="pdf-viewer" class="pdf-viewer"></iframe>
+            </div>
+            <div class="pdf-controls">
+                <button onclick="changePage(-1)">Previous Page</button>
+                <span id="page-info"></span>
+                <button onclick="changePage(1)">Next Page</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const uploadForm = document.getElementById("upload-form");
+            const uploadSpinner = document.getElementById("upload-spinner");
+            const uploadAlert = document.getElementById("upload-alert");
+            const chatForm = document.getElementById("chat-form");
+            const chatInput = document.getElementById("chat-input");
+            const chatWindow = document.getElementById("chat-window");
+
+            // Handle file upload
+            uploadForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const fileInput = document.getElementById("pdf-file");
+                const file = fileInput.files[0];
+
+                if (!file) {
+                    showAlert("Please select a file to upload.", "danger");
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append("file", file);
+
+                uploadSpinner.style.display = "inline-block";
+                try {
+                    const response = await fetch("/api/upload", {
+                        method: "POST",
+                        body: formData,
+                    });
+
+                    const result = await response.json();
+                    if (response.ok) {
+                        // Check if document already exists
+                        if (result.status === "already_exists") {
+                            const useExisting = confirm(
+                                `Document "${result.filename}" already exists in memory.\n\n` +
+                                `Collection: ${result.collection_info.collection_name}\n` +
+                                `Documents: ${result.collection_info.document_count}\n` +
+                                `Currently active: ${result.collection_info.is_active ? "Yes" : "No"}\n\n` +
+                                `Click OK to use the existing document, or Cancel to re-ingest and update it.`
+                            );
+
+                            if (useExisting) {
+                                // Use existing document
+                                const useResponse = await fetch("/api/use-existing", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ filename: result.filename })
+                                });
+                                const useResult = await useResponse.json();
+                                if (useResponse.ok) {
+                                    showAlert("✅ " + useResult.message, "success");
+                                } else {
+                                    showAlert(useResult.error, "danger");
+                                }
+                            } else {
+                                // Update document
+                                const updateResponse = await fetch("/api/update-document", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ filename: result.filename })
+                                });
+                                const updateResult = await updateResponse.json();
+                                if (updateResponse.ok) {
+                                    showAlert("🔄 " + updateResult.message, "success");
+                                } else {
+                                    showAlert(updateResult.error, "danger");
+                                }
+                            }
+                        } else {
+                            // New document ingested
+                            showAlert(result.message, "success");
+                        }
+                    } else {
+                        showAlert(result.error, "danger");
+                    }
+                } catch (error) {
+                    showAlert("An error occurred during upload.", "danger");
+                } finally {
+                    uploadSpinner.style.display = "none";
+                }
+            });
+
+            // Handle chat messages with streaming
+            chatForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const userMessage = chatInput.value.trim();
+                if (!userMessage) return;
+
+                appendMessage(userMessage, "user");
+                chatInput.value = "";
+
+                // Create placeholders for the AI response and sources
+                const aiMessageContainer = document.createElement("div");
+                aiMessageContainer.classList.add("chat-message", "ai");
+                chatWindow.appendChild(aiMessageContainer);
+                
+                const aiMessageDiv = document.createElement("div");
+                aiMessageDiv.classList.add("message");
+                aiMessageContainer.appendChild(aiMessageDiv);
+                
+                const sourcesContainer = document.createElement("div");
+                sourcesContainer.classList.add("sources-container");
+                sourcesContainer.style.display = "none";
+                aiMessageContainer.appendChild(sourcesContainer);
+
+                try {
+                    const response = await fetch("/api/chat", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({ message: userMessage }),
+                    });
+
+                    if (!response.ok) {
+                        const error = await response.json();
+                        aiMessageDiv.textContent = `Error: ${error.error}`;
+                        return;
+                    }
+
+                    // Handle Server-Sent Events stream
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = '';
+                    let sources = null;
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+
+                        buffer += decoder.decode(value, { stream: true });
+                        const lines = buffer.split('\n');
+                        buffer = lines.pop(); // Keep incomplete line in buffer
+
+                        for (const line of lines) {
+                            if (line.startsWith('data: ')) {
+                                const data = JSON.parse(line.substring(6));
+                                
+                                if (data.sources) {
+                                    // Received sources information
+                                    sources = data.sources;
+                                    displaySources(sourcesContainer, sources);
+                                } else if (data.token) {
+                                    aiMessageDiv.textContent += data.token;
+                                    chatWindow.scrollTop = chatWindow.scrollHeight;
+                                } else if (data.error) {
+                                    aiMessageDiv.textContent = `Error: ${data.error}`;
+                                }
+                            }
+                        }
+                    }
+                } catch (error) {
+                    aiMessageDiv.textContent = "An error occurred while sending the message.";
+                }
+            });
+
+            // Append message to chat window
+            function appendMessage(message, sender) {
+                const messageDiv = document.createElement("div");
+                messageDiv.classList.add("chat-message", sender);
+
+                const messageContent = document.createElement("div");
+                messageContent.classList.add("message");
+                messageContent.textContent = message;
+
+                messageDiv.appendChild(messageContent);
+                chatWindow.appendChild(messageDiv);
+
+                // Auto-scroll to bottom
+                chatWindow.scrollTop = chatWindow.scrollHeight;
+            }
+
+            // Create a new streaming message placeholder
+            function createStreamingMessage() {
+                const messageDiv = document.createElement("div");
+                messageDiv.classList.add("chat-message", "ai");
+
+                const messageContent = document.createElement("div");
+                messageContent.classList.add("message");
+                messageContent.textContent = "";
+
+                messageDiv.appendChild(messageContent);
+                chatWindow.appendChild(messageDiv);
+
+                return messageContent;
+            }
+
+            // Append token to streaming message
+            function appendToStreamingMessage(messageElement, token) {
+                messageElement.textContent += token;
+                // Auto-scroll to bottom
+                chatWindow.scrollTop = chatWindow.scrollHeight;
+            }
+
+            // Update streaming message (for errors)
+            function updateStreamingMessage(messageElement, text) {
+                messageElement.textContent = text;
+                chatWindow.scrollTop = chatWindow.scrollHeight;
+            }
+
+            // Display sources citations with professional styling
+            function displaySources(container, sources) {
+                if (!sources || sources.length === 0) return;
+                
+                container.innerHTML = '<div class="sources-header">📚 Sources Used</div>';
+                
+                sources.forEach((source, index) => {
+                    const sourceItem = document.createElement('div');
+                    sourceItem.classList.add('source-item');
+                    sourceItem.onclick = () => showSourceModal(source);
+                    
+                    const headerInfo = document.createElement('div');
+                    headerInfo.classList.add('source-header-info');
+                    
+                    const title = document.createElement('div');
+                    title.classList.add('source-title');
+                    title.innerHTML = `📄 ${source.filename} <span class="page-badge">Page ${source.page}</span>`;
+                    
+                    const relevanceBadge = document.createElement('span');
+                    relevanceBadge.classList.add('relevance-badge');
+                    relevanceBadge.textContent = `${source.relevance_score}% Match`;
+                    
+                    headerInfo.appendChild(title);
+                    headerInfo.appendChild(relevanceBadge);
+                    
+                    const excerpt = document.createElement('div');
+                    excerpt.classList.add('source-excerpt');
+                    excerpt.textContent = `"${source.excerpt}"`;
+                    
+                    const clickHint = document.createElement('div');
+                    clickHint.style.cssText = 'margin-top: 8px; color: #888; font-size: 0.85em;';
+                    clickHint.textContent = '👆 Click to view PDF page with this excerpt';
+                    
+                    sourceItem.appendChild(headerInfo);
+                    sourceItem.appendChild(excerpt);
+                    sourceItem.appendChild(clickHint);
+                    container.appendChild(sourceItem);
+                });
+                
+                container.style.display = 'block';
+                chatWindow.scrollTop = chatWindow.scrollHeight;
+            }
+
+            // Show source modal with PDF viewer
+            function showSourceModal(source) {
+                const modal = document.getElementById('source-modal');
+                const modalTitle = document.getElementById('modal-title');
+                const pdfViewer = document.getElementById('pdf-viewer');
+                const pageInfo = document.getElementById('page-info');
+                
+                modalTitle.innerHTML = `<span style="color: #4a9eff;">📄 ${source.filename}</span> <span class="page-badge">Page ${source.page}</span>`;
+                
+                // Load PDF with the specific page
+                // Using PDF.js viewer or simple iframe approach
+                const pdfUrl = `/api/pdf/${encodeURIComponent(source.filename)}#page=${source.page}`;
+                pdfViewer.src = pdfUrl;
+                
+                pageInfo.textContent = `Page ${source.page}`;
+                pageInfo.dataset.filename = source.filename;
+                pageInfo.dataset.currentPage = source.page;
+                pageInfo.dataset.excerpt = source.excerpt;
+                
+                modal.style.display = 'block';
+            }
+
+            // Change PDF page
+            window.changePage = function(delta) {
+                const pageInfo = document.getElementById('page-info');
+                const pdfViewer = document.getElementById('pdf-viewer');
+                const currentPage = parseInt(pageInfo.dataset.currentPage || 1);
+                const newPage = Math.max(1, currentPage + delta);
+                
+                const filename = pageInfo.dataset.filename;
+                const pdfUrl = `/api/pdf/${encodeURIComponent(filename)}#page=${newPage}`;
+                pdfViewer.src = pdfUrl;
+                
+                pageInfo.dataset.currentPage = newPage;
+                pageInfo.textContent = `Page ${newPage}`;
+            }
+
+            // Close source modal
+            window.closeSourceModal = function() {
+                document.getElementById('source-modal').style.display = 'none';
+            }
+
+            // Close modal when clicking outside
+            window.onclick = function(event) {
+                const modal = document.getElementById('source-modal');
+                if (event.target == modal) {
+                    modal.style.display = 'none';
+                }
+            }
+
+            // Show alert
+            function showAlert(message, type) {
+                uploadAlert.textContent = message;
+                uploadAlert.className = `alert alert-${type}`;
+                uploadAlert.style.display = "block";
+
+                setTimeout(() => {
+                    uploadAlert.style.display = "none";
+                }, 5000);
+            }
+        });
+    </script>
+</body>
+</html>
